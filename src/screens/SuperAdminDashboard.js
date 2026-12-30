@@ -128,13 +128,9 @@ export default function SuperAdminDashboard({ navigation }) {
         {tab === 'settings' && (
           <View style={styles.settingsBox}>
              <Text style={styles.setGroup}>🏦 Banka / Havale Bilgileri</Text>
-             <TextInput style={styles.input} placeholder="Banka Adı (Örn: Ziraat)" value={state.systemSettings.bankName} onChangeText={v => dispatch({type:'UPDATE_SETTINGS', payload: {...state.systemSettings, bankName:v}})} />
-             <TextInput style={styles.input} placeholder="IBAN Ad Soyad" value={state.systemSettings.bankAccountHolder} onChangeText={v => dispatch({type:'UPDATE_SETTINGS', payload: {...state.systemSettings, bankAccountHolder:v}})} />
-             <TextInput style={styles.input} placeholder="IBAN" value={state.systemSettings.bankIban} onChangeText={v => dispatch({type:'UPDATE_SETTINGS', payload: {...state.systemSettings, bankIban:v}})} />
-             
-             <Text style={[styles.setGroup, {marginTop: 20}]}>💳 Sanal POS API (Kredi Kartı)</Text>
-             <TextInput style={styles.input} placeholder="API Key" value={state.systemSettings.posApiKey} onChangeText={v => dispatch({type:'UPDATE_SETTINGS', payload: {...state.systemSettings, posApiKey:v}})} />
-             <TextInput style={styles.input} placeholder="Secret Key" value={state.systemSettings.posSecretKey} onChangeText={v => dispatch({type:'UPDATE_SETTINGS', payload: {...state.systemSettings, posSecretKey:v}})} />
+             <TextInput style={styles.input} placeholder="Banka Adı (Örn: Ziraat)" placeholderTextColor={COLORS.textMuted} value={state.systemSettings.bankName} onChangeText={v => dispatch({type:'UPDATE_SYSTEM_SETTINGS', payload: {bankName:v}})} />
+             <TextInput style={styles.input} placeholder="IBAN Ad Soyad" placeholderTextColor={COLORS.textMuted} value={state.systemSettings.bankAccountHolder} onChangeText={v => dispatch({type:'UPDATE_SYSTEM_SETTINGS', payload: {bankAccountHolder:v}})} />
+             <TextInput style={styles.input} placeholder="IBAN" placeholderTextColor={COLORS.textMuted} value={state.systemSettings.bankIban} onChangeText={v => dispatch({type:'UPDATE_SYSTEM_SETTINGS', payload: {bankIban:v}})} />
           </View>
         )}
         <View style={{ height: 100 }} />

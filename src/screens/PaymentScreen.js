@@ -8,7 +8,6 @@ import { useApp } from '../context/AppContext';
 export default function PaymentScreen({ navigation }) {
   const { state, dispatch } = useApp();
   const [selectedPlan, setSelectedPlan] = useState('monthly'); // monthly, yearly1
-  const [method, setMethod] = useState('cc'); // cc, bank
   const [loading, setLoading] = useState(false);
 
   const plans = [
@@ -22,21 +21,15 @@ export default function PaymentScreen({ navigation }) {
 
   const handlePayment = () => {
     setLoading(true);
-    const companyId = state.companies.find(c => c.ownerEmail === state.currentUser.ownerEmail || c.id === 'comp1')?.id;
+    const companyId = company?.id || state.currentUser?.companyId;
 
-    if (method === 'cc') {
-      // Simulating Credit Card API call
-      setTimeout(() => {
-        dispatch({ type: 'DIRECT_PAYMENT_SUCCESS', payload: { companyId, plan: selectedPlan } });
-        setLoading(false);
-        Alert.alert('Başarılı', 'Ödemeniz alındı ve aboneliğiniz anında yenilendi!', [{ text: 'Tamam', onPress: () => navigation.goBack() }]);
-      }, 1500);
-    } else {
-      // Havale Bildirimi
-      dispatch({ type: 'CREATE_PAYMENT_REQUEST', payload: { companyId, plan: selectedPlan, method: 'bank' } });
-      setLoading(false);
-      Alert.alert('Bildirim Alındı', 'Havale bildiriminiz yöneticiye iletildi. Kontrol edildikten sonra onaylanacaktır.', [{ text: 'Tamam', onPress: () => navigation.goBack() }]);
-    }
+    dispatch({ type: 'CREATE_PAYMENT_REQUEST', payload: { companyId, plan: selectedPlan, method: 'bank' } });
+    setLoading(false);
+    Alert.alert(
+      'Bildirim Alındı',
+      'Havale/EFT bildiriminiz yöneticiye iletildi. Ödeme kontrol edildikten sonra aboneliğiniz onaylanacaktır.',
+      [{ text: 'Tamam', onPress: () => { if (!isLocked && navigation?.canGoBack()) navigation.goBack(); } }]
+    );
   };
 
   return (
@@ -66,40 +59,18 @@ export default function PaymentScreen({ navigation }) {
           </TouchableOpacity>
         ))}
 
-        <Text style={styles.sectionTitle}>Ödeme Yöntemi</Text>
-        <View style={styles.methodRow}>
-          <TouchableOpacity style={[styles.methodBtn, method === 'cc' && styles.methodBtnActive]} onPress={() => setMethod('cc')}>
-            <Ionicons name="card-outline" size={20} color={method === 'cc' ? '#fff' : COLORS.textMuted} />
-            <Text style={[styles.methodText, method === 'cc' && { color: '#fff' }]}>Kredi Kartı</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={[styles.methodBtn, method === 'bank' && styles.methodBtnActive]} onPress={() => setMethod('bank')}>
-            <Ionicons name="business-outline" size={20} color={method === 'bank' ? '#fff' : COLORS.textMuted} />
-            <Text style={[styles.methodText, method === 'bank' && { color: '#fff' }]}>Havale/EFT</Text>
-          </TouchableOpacity>
+        <Text style={styles.sectionTitle}>Ödeme Yöntemi: Havale / EFT</Text>
+        <View style={styles.bankInfo}>
+          <Text style={styles.bankTitle}>Banka Hesap Bilgileri</Text>
+          <Text style={styles.bankLabel}>Banka: <Text style={styles.bankVal}>{state.systemSettings.bankName}</Text></Text>
+          <Text style={styles.bankLabel}>Alıcı: <Text style={styles.bankVal}>{state.systemSettings.bankAccountHolder}</Text></Text>
+          <Text style={styles.bankLabel}>IBAN: <Text style={styles.bankVal}>{state.systemSettings.bankIban}</Text></Text>
+          <Text style={styles.bankNote}>* Lütfen açıklama kısmına şirket adınızı yazınız. Ödemenizi yaptıktan sonra aşağıdaki bildirim butonuna basınız.</Text>
         </View>
-
-        {method === 'cc' ? (
-          <View style={styles.ccForm}>
-            <TextInput style={styles.input} placeholder="Kart Üzerindeki İsim" placeholderTextColor={COLORS.textMuted} />
-            <TextInput style={styles.input} placeholder="Kart Numarası" keyboardType="numeric" placeholderTextColor={COLORS.textMuted} />
-            <View style={{ flexDirection: 'row', gap: 12 }}>
-              <TextInput style={[styles.input, { flex: 1 }]} placeholder="AA/YY" placeholderTextColor={COLORS.textMuted} />
-              <TextInput style={[styles.input, { flex: 1 }]} placeholder="CVV" keyboardType="numeric" placeholderTextColor={COLORS.textMuted} />
-            </View>
-          </View>
-        ) : (
-          <View style={styles.bankInfo}>
-            <Text style={styles.bankTitle}>Banka Hesap Bilgileri</Text>
-            <Text style={styles.bankLabel}>Banka: <Text style={styles.bankVal}>{state.systemSettings.bankName}</Text></Text>
-            <Text style={styles.bankLabel}>Alıcı: <Text style={styles.bankVal}>{state.systemSettings.bankAccountHolder}</Text></Text>
-            <Text style={styles.bankLabel}>IBAN: <Text style={styles.bankVal}>{state.systemSettings.bankIban}</Text></Text>
-            <Text style={styles.bankNote}>* Lütfen açıklama kısmına şirket adınızı yazınız. Ödeme sonrası bildirim butonuna basınız.</Text>
-          </View>
-        )}
 
         <TouchableOpacity style={[styles.payBtn, loading && { opacity: 0.7 }]} onPress={handlePayment} disabled={loading}>
           <Text style={styles.payBtnText}>
-            {loading ? 'İşleniyor...' : method === 'cc' ? 'Şimdi Öde' : 'Havale Bildirimi Yap'}
+            {loading ? 'Gönderiliyor...' : 'Havale / EFT Bildirimi Yap'}
           </Text>
         </TouchableOpacity>
         <View style={{ height: 50 }} />

@@ -9,6 +9,7 @@ import { useApp, formatDate } from '../context/AppContext';
 
 export default function ReportsScreen() {
   const { state, company } = useApp();
+  const user = state.currentUser;
   const [selectedProduct, setSelectedProduct] = useState(null);
   const [dateRange, setDateRange] = useState('all'); // all, today, week, month
   const [searchProduct, setSearchProduct] = useState('');
@@ -39,7 +40,7 @@ export default function ReportsScreen() {
     }
 
     return list.sort((a, b) => b.id - a.id);
-  }, [state.stockMovements, selectedProduct, dateRange]);
+  }, [state.products, state.stockMovements, selectedProduct, dateRange, user?.companyId]);
 
   const exportPDF = async () => {
     if (filteredMovements.length === 0) return Alert.alert('Hata', 'Dışa aktarılacak veri bulunamadı.');

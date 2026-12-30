@@ -18,6 +18,7 @@ import AdminProfileScreen from '../screens/AdminProfileScreen';
 import SupportScreen from '../screens/SupportScreen';
 
 const Tab = createBottomTabNavigator();
+const Stack = createNativeStackNavigator();
 const ProfileStack = createNativeStackNavigator();
 const AdminStack = createNativeStackNavigator();
 
