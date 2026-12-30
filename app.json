@@ -14,7 +14,7 @@
     },
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.stockmaster.app",
+      "bundleIdentifier": "com.ozgurciytak.stokmaster",
       "infoPlist": {
         "UIBackgroundModes": [
           "fetch"
@@ -27,7 +27,7 @@
         "backgroundColor": "#0f172a"
       },
       "edgeToEdgeEnabled": true,
-      "package": "com.stockmaster.app"
+      "package": "com.ozgurciytak.stokmaster"
     },
     "web": {
       "favicon": "./assets/favicon.png"
