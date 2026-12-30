@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useReducer, useEffect, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { loadAllFromSupabase, syncActionToSupabase } from '../lib/dbSync';
 
 const AppContext = createContext();
 const STORAGE_KEY = '@stockmaster_state_v5';
@@ -13,8 +14,6 @@ const initialState = {
     bankIban: 'TR00 0000 0000 0000 0000 0000 00',
     bankName: 'Ziraat Bankası',
     bankAccountHolder: 'StockMaster Yazılım A.Ş.',
-    posApiKey: 'sk_test_12345',
-    posSecretKey: 'ss_test_67890',
   },
   companies: [
     { id: 'comp1', name: 'Demir Teknoloji A.Ş.', taxOffice: 'Ataşehir', taxNumber: '1234567890', plan: 'monthly', planExpiry: '2026-05-10', status: 'active', ownerEmail: 'ozgur@test.com', ownerPassword: '123' }
@@ -31,17 +30,19 @@ const initialState = {
 
 function appReducer(state, action) {
   let newState;
+  const todayStr = new Date().toISOString().split('T')[0];
+
   switch (action.type) {
     case 'RESTORE_STATE':
-      return { 
-        ...initialState, 
+      return {
+        ...initialState,
         ...action.payload,
-        currentUser: null 
+        currentUser: null,
       };
 
     case 'LOGIN':
       return { ...state, currentUser: action.payload };
-    
+
     case 'LOGOUT':
       return { ...state, currentUser: null };
 
@@ -69,44 +70,57 @@ function appReducer(state, action) {
       newState = { ...state, companies: state.companies.map(c => c.id === action.payload.id ? { ...c, ...action.payload } : c) };
       break;
 
+    case 'TOGGLE_COMPANY_STATUS':
+      newState = {
+        ...state,
+        companies: state.companies.map(c =>
+          c.id === action.payload ? { ...c, status: c.status === 'active' ? 'suspended' : 'active' } : c
+        ),
+      };
+      break;
+
+    case 'RESET_OWNER_PASSWORD':
+      newState = {
+        ...state,
+        companies: state.companies.map(c =>
+          c.id === action.payload ? { ...c, ownerPassword: '123' } : c
+        ),
+      };
+      break;
+
     case 'APPROVE_PAYMENT': {
       const request = state.paymentRequests.find(r => r.id === action.payload);
       if (!request) return state;
-      
+
       const company = state.companies.find(c => c.id === request.companyId);
       const currentExpiry = company ? new Date(company.planExpiry) : new Date();
       const baseDate = currentExpiry > new Date() ? currentExpiry : new Date();
-      
+
       const newExpiry = new Date(baseDate);
       newExpiry.setDate(newExpiry.getDate() + (request.plan === 'yearly1' ? 365 : 30));
-      
+
       newState = {
         ...state,
         companies: state.companies.map(c => c.id === request.companyId ? { ...c, plan: request.plan, planExpiry: newExpiry.toISOString().split('T')[0] } : c),
         paymentRequests: state.paymentRequests.filter(r => r.id !== action.payload),
+        systemLogs: [{
+          id: Date.now(),
+          type: 'subscription',
+          title: 'Havale / EFT Onaylandı',
+          body: `${company?.name || 'Firma'} aboneliği ${request.plan === 'yearly1' ? 'Pro Yıllık' : 'Standart Aylık'} planla yenilendi.`,
+          date: todayStr,
+        }, ...state.systemLogs],
       };
       break;
     }
 
     // CLIENT ACTIONS
     case 'CREATE_PAYMENT_REQUEST':
-      newState = { ...state, paymentRequests: [...state.paymentRequests, { id: Date.now(), ...action.payload, status: 'pending', date: new Date().toISOString().split('T')[0] }] };
-      break;
-
-    case 'DIRECT_PAYMENT_SUCCESS': {
-      const company = state.companies.find(c => c.id === action.payload.companyId);
-      const currentExpiry = company ? new Date(company.planExpiry) : new Date();
-      const baseDate = currentExpiry > new Date() ? currentExpiry : new Date();
-      
-      const newExp = new Date(baseDate);
-      newExp.setDate(newExp.getDate() + (action.payload.plan === 'yearly1' ? 365 : 30));
-      
       newState = {
         ...state,
-        companies: state.companies.map(c => c.id === action.payload.companyId ? { ...c, plan: action.payload.plan, planExpiry: newExp.toISOString().split('T')[0] } : c),
+        paymentRequests: [...state.paymentRequests, { id: Date.now(), ...action.payload, status: 'pending', date: todayStr }],
       };
       break;
-    }
 
     case 'ADD_UNIT':
       newState = { ...state, units: [...state.units, { id: Date.now(), ...action.payload }] };
@@ -141,20 +155,43 @@ function appReducer(state, action) {
       break;
     }
 
-    case 'ADD_PRODUCT':
-      newState = { ...state, products: [...state.products, { id: Date.now(), ...action.payload }] };
+    case 'ADD_PRODUCT': {
+      const newProd = { id: Date.now(), ...action.payload };
+      newState = {
+        ...state,
+        products: [...state.products, newProd],
+        stockMovements: [{
+          id: Date.now() + 1,
+          productId: newProd.id,
+          type: 'init',
+          quantity: newProd.stock || 0,
+          personnelId: action.payload.personnelId || null,
+          note: newProd.name,
+          date: todayStr,
+        }, ...state.stockMovements],
+      };
       break;
+    }
+
+    case 'DELETE_PRODUCT': {
+      const pid = typeof action.payload === 'object' ? action.payload.id : action.payload;
+      newState = {
+        ...state,
+        products: state.products.filter(p => p.id !== pid),
+      };
+      break;
+    }
 
     case 'CREATE_TICKET':
       newState = { ...state, supportTickets: [{ id: Date.now(), status: 'open', messages: [], ...action.payload }, ...state.supportTickets] };
       break;
-    
+
     case 'REPLY_TICKET':
       newState = {
         ...state,
-        supportTickets: state.supportTickets.map(t => t.id === action.payload.ticketId ? { 
-          ...t, 
-          messages: [...t.messages, { id: Date.now(), ...action.payload.message }] 
+        supportTickets: state.supportTickets.map(t => t.id === action.payload.ticketId ? {
+          ...t,
+          messages: [...t.messages, { id: Date.now(), ...action.payload.message }]
         } : t)
       };
       break;
@@ -164,31 +201,31 @@ function appReducer(state, action) {
       break;
 
     case 'ADJUST_STOCK': {
-      const { productId, quantity, type, personnelId } = action.payload;
+      const { productId, quantity, type, personnelId, note } = action.payload;
       const product = state.products.find(p => p.id === productId);
       if (!product) return state;
 
       const newStock = Math.max(0, type === 'in' ? product.stock + Math.abs(quantity) : product.stock - Math.abs(quantity));
       const unit = state.units.find(u => u.id === product.unitId);
-      const managerId = unit?.managerId || null; // Default to null if no manager assigned (Owner sees all)
+      const managerId = unit?.managerId || null;
 
       let newNotifs = [...state.notifications];
       if (newStock <= product.minStock && type === 'out') {
         newNotifs = [{
-          id: Date.now(),
+          id: Date.now() + 2,
           title: '🚨 Kritik Stok Uyarısı',
           body: `${product.name} stoğu ${newStock} adete düştü! Lütfen temin edin.`,
           productId: product.id,
-          userId: managerId, // Targeted notification
+          userId: managerId,
           read: false,
-          date: new Date().toISOString().split('T')[0]
+          date: todayStr
         }, ...newNotifs];
       }
 
       newState = {
         ...state,
         products: state.products.map(p => p.id === productId ? { ...p, stock: newStock } : p),
-        stockMovements: [{ id: Date.now(), productId, type, quantity: Math.abs(quantity), personnelId, date: new Date().toISOString().split('T')[0] }, ...state.stockMovements],
+        stockMovements: [{ id: Date.now(), productId, type, quantity: Math.abs(quantity), personnelId, note: note || '', date: todayStr }, ...state.stockMovements],
         notifications: newNotifs
       };
       break;
@@ -197,8 +234,9 @@ function appReducer(state, action) {
     default:
       return state;
   }
-  
+
   AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(newState)).catch(err => console.error('Save error', err));
+  syncActionToSupabase(action, newState);
   return newState;
 }
 
@@ -207,16 +245,28 @@ export function AppProvider({ children }) {
   const [isReady, setIsReady] = useState(false);
 
   // Helper to get current company
-  const company = state.currentUser?.role === 'superadmin' 
-    ? null 
+  const company = state.currentUser?.role === 'superadmin'
+    ? null
     : state.companies.find(c => c.ownerEmail === state.currentUser?.ownerEmail || c.id === state.currentUser?.companyId) || state.companies[0];
 
   useEffect(() => {
     const loadState = async () => {
       try {
-        const saved = await AsyncStorage.getItem(STORAGE_KEY);
-        if (saved) dispatch({ type: 'RESTORE_STATE', payload: JSON.parse(saved) });
-      } catch (err) { console.error('Load error', err); } finally { setIsReady(true); }
+        // Load remote Supabase database first
+        const remote = await loadAllFromSupabase();
+        dispatch({ type: 'RESTORE_STATE', payload: remote });
+        await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(remote));
+      } catch (remoteErr) {
+        console.warn('Supabase load failed, falling back to local cache:', remoteErr?.message || remoteErr);
+        try {
+          const saved = await AsyncStorage.getItem(STORAGE_KEY);
+          if (saved) dispatch({ type: 'RESTORE_STATE', payload: JSON.parse(saved) });
+        } catch (localErr) {
+          console.error('Load error', localErr);
+        }
+      } finally {
+        setIsReady(true);
+      }
     };
     loadState();
   }, []);
