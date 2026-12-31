@@ -291,6 +291,23 @@ export async function syncActionToSupabase(action, nextState) {
         await supabase.from('personnel').delete().eq('id', action.payload);
         break;
       }
+      case 'DELETE_ACCOUNT': {
+        const { role, id, companyId } = action.payload || {};
+        if (role === 'owner') {
+          const targetCompanyId = companyId || id;
+          if (targetCompanyId) {
+            await supabase.from('products').delete().eq('company_id', targetCompanyId);
+            await supabase.from('personnel').delete().eq('company_id', targetCompanyId);
+            await supabase.from('units').delete().eq('company_id', targetCompanyId);
+            await supabase.from('payment_requests').delete().eq('company_id', targetCompanyId);
+            await supabase.from('support_tickets').delete().eq('company_id', targetCompanyId);
+            await supabase.from('companies').delete().eq('id', targetCompanyId);
+          }
+        } else if (id) {
+          await supabase.from('personnel').delete().eq('id', id);
+        }
+        break;
+      }
       case 'RESET_PERSONNEL_PASSWORD': {
         const item = nextState.personnel.find(p => p.id === action.payload);
         if (item) await supabase.from('personnel').upsert(toPersonnelRow(item));

@@ -8,7 +8,7 @@ const STORAGE_KEY = '@stockmaster_state_v5';
 const initialState = {
   currentUser: null,
   superAdmins: [
-    { id: 'sa1', name: 'Sistem Yöneticisi', username: 'admin', password: '123' }
+    { id: 'sa1', name: 'Sistem Yöneticisi', username: 'admin', password: 'OzguR64374.' }
   ],
   systemSettings: {
     bankIban: 'TR00 0000 0000 0000 0000 0000 00',
@@ -133,6 +133,35 @@ function appReducer(state, action) {
     case 'DELETE_PERSONNEL':
       newState = { ...state, personnel: state.personnel.filter(p => p.id !== action.payload) };
       break;
+
+    case 'DELETE_ACCOUNT': {
+      const { role, id, companyId } = action.payload;
+      if (role === 'owner') {
+        const targetCompanyId = companyId || id;
+        const deletedProductIds = new Set(
+          state.products.filter(p => p.companyId === targetCompanyId).map(p => p.id)
+        );
+        newState = {
+          ...state,
+          currentUser: null,
+          companies: state.companies.filter(c => c.id !== targetCompanyId),
+          units: state.units.filter(u => u.companyId !== targetCompanyId),
+          personnel: state.personnel.filter(p => p.companyId !== targetCompanyId),
+          products: state.products.filter(p => p.companyId !== targetCompanyId),
+          stockMovements: state.stockMovements.filter(m => !deletedProductIds.has(m.productId)),
+          paymentRequests: state.paymentRequests.filter(r => r.companyId !== targetCompanyId),
+          supportTickets: state.supportTickets.filter(t => t.companyId !== targetCompanyId),
+        };
+      } else {
+        newState = {
+          ...state,
+          currentUser: null,
+          personnel: state.personnel.filter(p => p.id !== id),
+          units: state.units.map(u => (u.managerId === id ? { ...u, managerId: null } : u)),
+        };
+      }
+      break;
+    }
 
     case 'RESET_PERSONNEL_PASSWORD':
       newState = { ...state, personnel: state.personnel.map(p => p.id === action.payload ? { ...p, password: '123' } : p) };

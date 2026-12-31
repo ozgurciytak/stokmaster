@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, StyleSheet, Alert, TextInput, Modal } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, StyleSheet, Alert, Platform } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS } from '../theme';
@@ -31,6 +31,53 @@ export default function PaymentScreen({ navigation }) {
       [{ text: 'Tamam', onPress: () => { if (!isLocked && navigation?.canGoBack()) navigation.goBack(); } }]
     );
   };
+
+  if (Platform.OS === 'ios') {
+    return (
+      <SafeAreaView style={{ flex: 1, backgroundColor: COLORS.bg }}>
+        <View style={styles.header}>
+          {!isLocked ? (
+            <TouchableOpacity onPress={() => navigation.goBack()}>
+              <Ionicons name="arrow-back" size={24} color={COLORS.textMain} />
+            </TouchableOpacity>
+          ) : (
+            <TouchableOpacity onPress={() => dispatch({ type: 'LOGOUT' })}>
+              <Ionicons name="log-out-outline" size={24} color={COLORS.rose} />
+            </TouchableOpacity>
+          )}
+          <Text style={styles.title}>{isLocked ? 'Abonelik Süresi Doldu' : 'Abonelik Durumu'}</Text>
+        </View>
+
+        <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
+          <Text style={styles.sectionTitle}>Mevcut Planınız</Text>
+          <View style={styles.bankInfo}>
+            <Text style={styles.bankTitle}>
+              {company?.plan === 'yearly1' ? 'Pro Yıllık' : 'Standart Plan'}
+            </Text>
+            <Text style={styles.bankLabel}>
+              Şirket: <Text style={styles.bankVal}>{company?.name || '-'}</Text>
+            </Text>
+            <Text style={styles.bankLabel}>
+              Bitiş Tarihi: <Text style={styles.bankVal}>{company?.planExpiry || '-'}</Text>
+            </Text>
+            <Text style={styles.bankNote}>
+              Bu iOS sürümünde uygulama içi satın alma (In-App Purchase) aktif değildir. Hesap veya abonelik desteği için uygulama içindeki Destek ekranından bize ulaşabilirsiniz.
+            </Text>
+          </View>
+
+          {!isLocked && (
+            <TouchableOpacity
+              style={[styles.payBtn, { marginTop: 20 }]}
+              onPress={() => navigation.navigate('Support')}
+            >
+              <Text style={styles.payBtnText}>Destek Ekibine Ulaş</Text>
+            </TouchableOpacity>
+          )}
+          <View style={{ height: 50 }} />
+        </ScrollView>
+      </SafeAreaView>
+    );
+  }
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: COLORS.bg }}>

@@ -117,6 +117,39 @@ export default function ProfileScreen() {
           </>
         )}
 
+        <TouchableOpacity
+          style={styles.deleteBtn}
+          onPress={() => {
+            Alert.alert(
+              'Hesabımı Kalıcı Olarak Sil',
+              user?.role === 'owner'
+                ? 'Bu işlem şirket hesabınızı ve hesabınıza bağlı tüm birimleri, personeli ve stok verilerini kalıcı olarak silecektir. Bu işlem geri alınamaz.'
+                : 'Bu işlem kullanıcı hesabınızı kalıcı olarak silecektir. Bu işlem geri alınamaz.',
+              [
+                { text: 'Vazgeç', style: 'cancel' },
+                {
+                  text: 'Hesabımı Sil',
+                  style: 'destructive',
+                  onPress: () => {
+                    dispatch({
+                      type: 'DELETE_ACCOUNT',
+                      payload: {
+                        role: user?.role,
+                        id: user?.id,
+                        companyId: company?.id || user?.companyId,
+                      },
+                    });
+                    Alert.alert('Hesap Silindi', 'Hesabınız kalıcı olarak silindi.');
+                  },
+                },
+              ]
+            );
+          }}
+        >
+          <Ionicons name="trash-outline" size={20} color={COLORS.rose} />
+          <Text style={styles.deleteText}>Hesabımı Sil</Text>
+        </TouchableOpacity>
+
         <TouchableOpacity style={styles.logoutBtn} onPress={() => dispatch({ type: 'LOGOUT' })}>
           <Ionicons name="log-out-outline" size={20} color={COLORS.rose} />
           <Text style={styles.logoutText}>Oturumu Kapat</Text>
@@ -194,6 +227,8 @@ const styles = StyleSheet.create({
   upgradeBtnText: { color: '#fff', fontWeight: '700', fontSize: 13 },
   pendingBadge: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 15, padding: 10, backgroundColor: 'rgba(245,158,11,0.1)', borderRadius: 10, borderLeftWidth: 3, borderLeftColor: COLORS.amber },
   pendingText: { fontSize: 12, color: COLORS.amber, fontWeight: '600' },
+  deleteBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, padding: 16, backgroundColor: 'rgba(244,63,94,0.04)', borderRadius: 16, marginBottom: 12, borderWidth: 1, borderColor: 'rgba(244,63,94,0.28)' },
+  deleteText: { color: COLORS.rose, fontSize: 15, fontWeight: '700' },
   logoutBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, padding: 16, backgroundColor: 'rgba(244,63,94,0.08)', borderRadius: 16 },
   logoutText: { color: COLORS.rose, fontSize: 15, fontWeight: '700' },
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.85)', justifyContent: 'center', padding: 24 },
