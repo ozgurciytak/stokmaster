@@ -3,16 +3,47 @@ import { View, Text, TextInput, TouchableOpacity, StyleSheet, KeyboardAvoidingVi
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS } from '../theme';
+import { useApp } from '../context/AppContext';
 
 export default function RegisterScreen({ onBack, onRegister }) {
+  const { state, dispatch } = useApp();
   const [form, setForm] = useState({ companyName: '', taxOffice: '', taxNumber: '', email: '', password: '' });
 
   const handleRegister = () => {
-    if (!form.companyName || !form.email || !form.password) {
+    const cleanName = form.companyName.trim();
+    const cleanEmail = form.email.trim().toLowerCase();
+    const cleanPass = form.password.trim();
+
+    if (!cleanName || !cleanEmail || !cleanPass) {
       return Alert.alert('Hata', 'Lütfen tüm zorunlu alanları doldurun.');
     }
-    // Simulation
-    Alert.alert('Başarılı', 'Şirket kaydınız oluşturuldu. Giriş yapabilirsiniz.');
+
+    if (cleanPass.length < 6) {
+      return Alert.alert('Hata', 'Şifre en az 6 karakter olmalıdır.');
+    }
+
+    const exists = state.companies.some(c => c.ownerEmail?.toLowerCase() === cleanEmail);
+    if (exists) {
+      return Alert.alert('Hata', 'Bu e-posta adresi ile zaten kayıtlı bir şirket bulunuyor.');
+    }
+
+    const trialExpiry = new Date();
+    trialExpiry.setDate(trialExpiry.getDate() + 14);
+
+    dispatch({
+      type: 'ADD_COMPANY',
+      payload: {
+        name: cleanName,
+        taxOffice: form.taxOffice.trim(),
+        taxNumber: form.taxNumber.trim(),
+        plan: 'monthly',
+        planExpiry: trialExpiry.toISOString().split('T')[0],
+        ownerEmail: cleanEmail,
+        ownerPassword: cleanPass,
+      },
+    });
+
+    Alert.alert('Başarılı', 'Şirket kaydınız oluşturuldu (14 gün deneme süresi). Giriş yapabilirsiniz.');
     onRegister();
   };
 
